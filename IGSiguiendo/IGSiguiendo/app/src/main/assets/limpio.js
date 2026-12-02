@@ -1,6 +1,6 @@
 // Instagram sin lo que te meten por la cara:
 // - Inicio: solo cuentas que sigues (feed "Siguiendo"), sin publicaciones sugeridas.
-// - Reels: solo la pestaña de amigos si existe; si no, fuera de los reels generales.
+// - Reels: sin pestaña de Reels; un reel suelto (de un amigo o de un mensaje) se ve normal.
 // - Explorar: se deja tal cual.
 (function () {
   if (window.__limpio) return;
@@ -8,7 +8,6 @@
 
   var SUGERIDO = /^(publicaciones sugeridas|suggested posts|sugerencias para ti|suggested for you|sugerencias|suggestions for you)$/i;
   var AL_DIA = /^(ya estás al día|you're all caught up|you’re all caught up)$/i;
-  var AMIGOS = /^(amigos|friends)$/i;
 
   function hide(el) { if (el) el.style.setProperty('display', 'none', 'important'); }
 
@@ -48,27 +47,18 @@
     });
   }
 
-  // ---------- Reels: solo amigos ----------
-  var reelsSince = 0;
+  // ---------- Reels: fuera la pestaña; un reel suelto sí se puede ver ----------
   function fixReels() {
-    // Solo la pestaña general de reels; un reel suelto (/reel/ID o /reels/ID) se ve normal.
-    if (!/^\/reels\/?$/.test(location.pathname)) { reelsSince = 0; return; }
-    if (!reelsSince) reelsSince = Date.now();
-    var tab = textNodes(AMIGOS)[0];
-    if (tab) {
-      var clickable = tab.closest('a, button, [role="tab"], [role="button"]') || tab;
-      var selected = clickable.getAttribute('aria-selected') === 'true' ||
-                     clickable.getAttribute('aria-current') === 'page';
-      if (!selected && !clickable.__limpioClicked) { clickable.__limpioClicked = true; clickable.click(); }
-      // Oculta las demás pestañas (la de "Para ti" de reels).
-      var bar = clickable.parentElement;
-      if (bar) for (var i = 0; i < bar.children.length; i++) {
-        if (bar.children[i] !== clickable && !bar.children[i].contains(clickable)) hide(bar.children[i]);
-      }
-      return;
+    // Oculta el botón de Reels de la barra de navegación.
+    var links = document.querySelectorAll('a[href="/reels/"], a[href^="/reels/?"], a[href="/reels"]');
+    for (var i = 0; i < links.length; i++) {
+      var el = links[i], p = el.parentElement;
+      // Si el enlace va envuelto en su propio contenedor, oculta el contenedor para no dejar hueco.
+      while (p && p.children.length === 1 && p !== document.body) { el = p; p = p.parentElement; }
+      hide(el);
     }
-    // Sin pestaña de amigos tras 4 s: los reels generales no, de vuelta a Inicio.
-    if (Date.now() - reelsSince > 4000) { reelsSince = 0; location.replace('/?variant=following'); }
+    // Si llegas a la pestaña general de Reels por otro camino, de vuelta a Inicio.
+    if (/^\/reels\/?$/.test(location.pathname)) location.replace('/?variant=following');
   }
 
   function fix() {
